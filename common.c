@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
 	fclose(f);
 }
 
-void println(const char* format, ...) {
+__attribute__((format(printf, 1, 2))) void println(const char* format, ...) {
 	if (verbose) {
 		va_list args;
 		va_start(args, format);
@@ -76,7 +76,7 @@ void println(const char* format, ...) {
 	}
 }
 
-void eprintln(const char* format, ...) {
+__attribute__((format(printf, 1, 2))) void eprintln(const char* format, ...) {
 	va_list args;
 	va_start(args, format);
 	vfprintf(stderr, format, args);
@@ -84,7 +84,7 @@ void eprintln(const char* format, ...) {
 	va_end(args);
 }
 
-void print(const char* format, ...) {
+__attribute__((format(printf, 1, 2))) void print(const char* format, ...) {
 	if (verbose) {
 		va_list args;
 		va_start(args, format);
@@ -93,14 +93,14 @@ void print(const char* format, ...) {
 	}
 }
 
-void eprint(const char* format, ...) {
+__attribute__((format(printf, 1, 2))) void eprint(const char* format, ...) {
 	va_list args;
 	va_start(args, format);
 	vfprintf(stderr, format, args);
 	va_end(args);
 }
 
-void answer(const char* format, ...) {
+__attribute__((format(printf, 1, 2))) void answer(const char* format, ...) {
 
 	va_list args;
 	va_start(args, format);
