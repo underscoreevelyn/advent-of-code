@@ -110,8 +110,8 @@ __attribute__((format(printf, 1, 2))) void answer(const char* format, ...) {
 	va_end(args);
 }
 
-#define MAX(a, b) ((a) > (b)) ? (a) : (b)
-#define MIN(a, b) ((a) < (b)) ? (a) : (b)
+#define MAX(a, b) (((a) > (b)) ? (a) : (b))
+#define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
 #define VEC_PUSH(v, c)                                                                                                                                         \
 	{                                                                                                                                                          \
