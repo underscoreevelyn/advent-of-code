@@ -299,85 +299,10 @@ int parse_slice_int(StringSlice slice) {
 	return ret * (negative ? -1 : 1);
 }
 
-typedef struct HugeN {
-	unsigned long components[8];
-} HugeN;
-
-HugeN huge_n_add(HugeN a, HugeN b) {
-	HugeN answer = {0};
-	int carry = 0;
-	for (int i = 7; i >= 0; i--) {
-		answer.components[i] = a.components[i] + b.components[i] + carry;
-		carry = (a.components[i] > answer.components[i] || b.components[i] > answer.components[i]) ? 1 : 0;
-	}
-	return answer;
-}
-
-HugeN huge_n_from_long(long n) {
-	HugeN a = {0};
-	a.components[7] = n;
-	return a;
-}
-
-void print_huge_n_hex(HugeN n) {
-	char digits[16] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
-
-	print("0x");
-	for (int i = 0; i < 8; i++) {
-		for (long j = 0xf000000000000000; j != 0; j >>= 4) {
-			long bit = n.components[i] & j;
-			while (bit != 0 && (bit & 0xf) == 0) {
-				bit >>= 4;
-			}
-			print("%c", digits[bit]);
-		}
-	}
-}
-
 void print_int_array(IntArray array) {
 	println("%d: [", array.length);
 	for (int i = 0; i < array.length; i++) {
 		println("\t%d", array.data[i]);
 	}
 	println("]");
-}
-
-typedef struct {
-	int* data;
-	int capacity;
-	int start;
-	int end;
-} IntQueue;
-
-IntQueue new_queue(int capacity) {
-	return (IntQueue){
-	    .data = malloc(sizeof(int) * capacity),
-	    .capacity = capacity,
-	    .start = 0,
-	    .end = 0,
-	};
-}
-
-void queue_insert(IntQueue* queue, int value) {
-	int new_end = (queue->end + 1) % queue->capacity;
-	assert(new_end != queue->start);
-	queue->data[queue->end] = value;
-	queue->end = new_end;
-}
-
-void queue_insert_unique(IntQueue* queue, int value) {
-	for (int i = queue->start; i != queue->end; i = (i + 1) % queue->capacity) {
-		if (queue->data[i] == value) return;
-	}
-	int new_end = (queue->end + 1) % queue->capacity;
-	assert(new_end != queue->start);
-	queue->data[queue->end] = value;
-	queue->end = new_end;
-}
-
-int queue_pop(IntQueue* queue) {
-	assert(queue->start != queue->end);
-	int ret = queue->data[queue->start];
-	queue->start = (queue->start + 1) % queue->capacity;
-	return ret;
 }
