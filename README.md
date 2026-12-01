@@ -1,6 +1,5 @@
-# evelyn's aoc 2025
-decided to do it in c, couldn't be bothered to do anything fancy so it's just a bunch of files and a makefile
+# evelyn's aoc 2026
 
-total unfreed memory: 17.4 MB; could be worse, we'll get em next time
+wait a second, i can just branch off my last year's repo and not have to fuck around with copying anything. this is great!
 
 consider this repo public domain
