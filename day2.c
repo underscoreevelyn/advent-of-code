@@ -1,65 +1,51 @@
 #include "common.c"
+#include <ctype.h>
+
+int positions[256] = {['r'] = 0, ['o'] = 1, ['y'] = 2, ['g'] = 3, ['b'] = 4, ['v'] = 5};
+char letters[] = "roygbv";
 
 void part1(char* input) {
-	StringSlice slice = slice_from_cstr(input);
-
-	char buf[1024] = {0};
-	int64_t sum = 0;
-
-	for (StringSlice line = split_by_delimiter(&slice, ','); line.length != -1; line = split_by_delimiter(&slice, ',')) {
-		char* data = line.data;
-		int64_t first = strtol(data, &data, 10);
-		int64_t last = strtol(data + 1, NULL, 10);
-		println("%.*s\n%ld,%ld", line.length, line.data, first, last);
-		for (int64_t i = first; i <= last; i++) {
-			int bytes_written = snprintf(buf, 1023, "%ld", i);
-			if (bytes_written == 1023) eprintln("ran out of space in buf");
-			int len = strlen(buf);
-			if (len % 2 == 1) continue;
-			len = len / 2;
-			if (strncmp(buf, buf + len, len) == 0) {
-				println("%s", buf);
-				sum += i;
-			}
-		}
+	int current = 0;
+	int total = 0;
+	int i = 0;
+	while (isalpha(input[i])) {
+		println("%c", input[i]);
+		int next = positions[(unsigned)input[i]];
+		int traveled = (next - current + 6) % 6;
+		if (traveled == 0) traveled = 6;
+		current = next;
+		total += traveled;
+		println("%d", traveled);
+		i++;
 	}
 
-	answer("%ld", sum);
+	answer("%d", total);
 }
 
 void part2(char* input) {
-	StringSlice slice = slice_from_cstr(input);
-
-	char buf[1024] = {0};
-	int64_t sum = 0;
-
-	for (StringSlice line = split_by_delimiter(&slice, ','); line.length != -1; line = split_by_delimiter(&slice, ',')) {
-		char* data = line.data;
-		int64_t first = strtol(data, &data, 10);
-		int64_t last = strtol(data + 1, NULL, 10);
-		println("%ld,%ld", first, last);
-		for (int64_t i = first; i <= last; i++) {
-			int bytes_written = snprintf(buf, 1023, "%ld", i);
-			if (bytes_written == 1023) eprintln("ran out of space in buf");
-			int len = strlen(buf);
-			// stupid way works! yay
-			for (int repeats = 2; repeats <= len; repeats++) {
-				if (len % repeats != 0) continue;
-				int repeat_size = len / repeats;
-				for (int j = 1; j < repeats; j++) {
-					println("comparing %.*s to %.*s", repeat_size, buf, repeat_size, buf + (j * repeat_size));
-					if (strncmp(buf, buf + (j * repeat_size), repeat_size) != 0) {
-						goto fail;
-					}
-				}
-				println("%s", buf);
-				sum += i;
-				break;
-			fail:
-				(void)0; // linter complains if i don't put anything here 👍
+	// ok wait what's a goofy way to do this
+	int counts[6] = {0};
+	for (int i = 0; isalpha(input[i]); i++) counts[positions[(unsigned)input[i]]]++;
+	print("[ ");
+	for (int i = 0; i < 6; i++) print("%d, ", counts[i]);
+	println(" ]");
+	int ans = counts[0] * 6;
+	counts[0] = 0;
+	int current = 0;
+	println("%d", ans);
+	while (true) {
+		for (int i = (current + 5) % 6; i != current; i = (i + 5) % 6) {
+			if (counts[i] > 0) {
+				ans += (i - current + 6) % 6 + counts[i] * 6 - 6;
+				current = i;
+				counts[current] = 0;
+				goto continue_while;
 			}
 		}
-	}
+		answer("%d", ans);
+		return;
 
-	answer("%ld", sum);
+	continue_while:
+		println("%d", ans);
+	}
 }

@@ -20,6 +20,8 @@ char* next_arg(int* argc, char*** argv) {
 
 static bool verbose = false;
 
+static char input_buffer[1 << 20] = {0};
+
 int main(int argc, char** argv) {
 	char* program = next_arg(&argc, &argv);
 	char* input_path = next_arg(&argc, &argv);
@@ -40,25 +42,25 @@ int main(int argc, char** argv) {
 		}
 	}
 
-	FILE* f = fopen(input_path, "r");
+	FILE* f = (input_path[0] == '-' && input_path[1] == '\0') ? stdin : fopen(input_path, "r");
 
 	if (f == NULL) {
 		fprintf(stderr, "Couldn't open %s (%s)\n", input_path, strerror(errno));
 		return 1;
 	}
 
-	fseek(f, 0, SEEK_END);
-	long file_size = ftell(f);
-	fseek(f, 0, SEEK_SET);
+	// fseek(f, 0, SEEK_END);
+	// long file_size = ftell(f);
+	// fseek(f, 0, SEEK_SET);
 
-	char* input_string = malloc(file_size + 1);
-	fread(input_string, file_size, 1, f);
-	input_string[file_size] = 0;
+	// char* input_string = malloc(file_size + 1);
+	fread(input_buffer, sizeof(input_buffer), 1, f);
+	// input_string[file_size] = 0;
 
 	if (!strcmp(part, "part1")) {
-		part1(input_string);
+		part1(input_buffer);
 	} else if (!strcmp(part, "part2")) {
-		part2(input_string);
+		part2(input_buffer);
 	} else {
 		fprintf(stderr, "Didn't recognize part %s (should be either 'part1' or 'part2')\n", part);
 	}
