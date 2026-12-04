@@ -1,53 +1,56 @@
 #include "common.c"
 
-long remove_paper(StringArray roll_array) {
-	long sum = 0;
+int min_instructions(StringSlice barcode) {
+	// listen it's FINE. this stack frame can be a megabyte. it's NORMAL and FINE
+	char pattern[1 << 20] = {0};
+	for (int pattern_length = 1; pattern_length < barcode.length; pattern_length++) {
+		memcpy(pattern, barcode.data, barcode.length);
+		for (int offset = pattern_length; offset <= barcode.length; offset += pattern_length) {
+			for (int i = 0; i < pattern_length; i++) {
+				if (offset + i >= barcode.length) return pattern_length;
 
-	for (int x = 0; x < roll_array.length; x++)
-		for (int y = 0; y < roll_array.data[0].length; y++) {
-			if (roll_array.data[x].data[y] == '.') continue;
-
-			int rolls = 0;
-
-			for (int dx = -1; dx <= 1; dx++)
-				for (int dy = -1; dy <= 1; dy++) {
-					int new_x = dx + x, new_y = dy + y;
-					if (new_x < 0 || new_y < 0 || new_x >= roll_array.length || new_y >= roll_array.data[0].length) continue;
-					if (roll_array.data[new_x].data[new_y] != '.') rolls++;
+				if (pattern[i] != barcode.data[offset + i]) {
+					if (barcode.data[offset + i] == '?') continue;
+					if (pattern[i] == '?') pattern[i] = barcode.data[offset + i];
+					else goto break_2;
 				}
-
-			if (rolls < 5) {
-				sum++;
-				roll_array.data[x].data[y] = 'x';
 			}
 		}
+	break_2:
+		(void)0;
+	}
 
-	for (int x = 0; x < roll_array.length; x++)
-		for (int y = 0; y < roll_array.data[0].length; y++)
-			if (roll_array.data[x].data[y] == 'x') roll_array.data[x].data[y] = '.';
-
-	return sum;
+	return barcode.length;
 }
 
 void part1(char* input) {
-	StringArray grid = array_from_lines(slice_from_cstr(input));
-
-	long sum = remove_paper(grid);
-
-	answer("%ld", sum);
+	StringSlice str = slice_from_cstr(input);
+	int ans = 0;
+	FOR_LINES(line, str) {
+		int m = min_instructions(line);
+		println("%.*s: %d", line.length, line.data, m);
+		ans += m;
+	}
+	answer("%d", ans);
 }
 
 void part2(char* input) {
-	StringArray grid = array_from_lines(slice_from_cstr(input));
+	char newlines_removed[1 << 20] = {0};
+	int p = 0;
+	for (int i = 0; input[i] != '\0'; i++) {
+		switch (input[i]) {
+		case '?':
+		case 'r':
+		case 'o':
+		case 'y':
+		case 'g':
+		case 'b':
+		case 'v':
+			newlines_removed[p++] = input[i];
+		default:
+			break;
+		}
+	}
 
-	long sum = 0;
-
-	long this_iter = 0;
-
-	do {
-		this_iter = remove_paper(grid);
-		sum += this_iter;
-	} while (this_iter > 0);
-
-	answer("%ld", sum);
+	answer("%d", min_instructions(slice_from_cstr(newlines_removed)));
 }
