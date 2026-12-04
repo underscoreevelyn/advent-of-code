@@ -1,58 +1,53 @@
 #include "common.c"
 
 void part1(char* input) {
-	StringSlice slice = slice_from_cstr(input);
-
-	long sum = 0;
-
-	// shitty O(n^2) solution, what do we think is the chance i have to completely
-	// redo it for part 2
-	FOR_LINES(line, slice) {
-		for (char c = '9'; c >= '0'; c--) {
-			for (int i = 0; i < line.length - 1; i++) {
-				if (line.data[i] == c) {
-					char biggest = '0';
-					for (int j = i + 1; j < line.length; j++) {
-						biggest = MAX(biggest, line.data[j]);
-					}
-					sum += (biggest - '0') + (c - '0') * 10;
-					goto skip; // continue for lines
-				}
+	StringArray grid = array_from_lines(slice_from_cstr(input));
+	// you think the brute force will work for this one?
+	int height = grid.length;
+	int width = grid.data[0].length;
+	int ans = 0;
+	for (int x = 0; x < height; x++)
+		for (int y = 0; y < width; y++) {
+			if (grid.data[x].data[y] != '#') continue;
+			for (int i = 1; i < MIN(height - x, width - y); i++) {
+				if (grid.data[x + i].data[y] == '#' && grid.data[x].data[y + i] == '#' && grid.data[x + i].data[y + i] == '#') ans++;
 			}
 		}
-	skip:
-		(void)0;
+
+	answer("%d", ans);
+}
+
+bool square_question_mark(StringArray grid, int x, int y, int i, int j, int w, int h) {
+	int newx = x + i;
+	int newy = y + j;
+	for (int _ = 0; _ < 3; _++) {
+		if (newx < 0 || newx >= w || newy < 0 || newy >= h) return false;
+		if (grid.data[newx].data[newy] != '#') return false;
+		int tmp = i;
+		i = -j;
+		j = tmp;
+		newx += i;
+		newy += j;
 	}
 
-	answer("%ld", sum);
+	return true;
 }
 
 void part2(char* input) {
-	StringSlice slice = slice_from_cstr(input);
-
-	long sum = 0;
-
-	long memo[13] = {0};
-
-	// fuck am i really considering dp on the third puzzle????
-	// upon further consideration this is silly and unnecessary but
-	// i already wrote it and it's funny
-	FOR_LINES(line, slice) {
-		for (int i = 0; i < line.length; i++) {
-			long digit = line.data[line.length - 1 - i] - '0';
-			int max_digits = MIN(i, 11);
-			for (int j = 0; j < max_digits; j++) digit *= 10;
-			for (int j = max_digits + 1; j > 0; j--) {
-				println("j : %d, digit: %ld", j, digit);
-				memo[j] = MAX(memo[j], memo[j - 1] + digit);
-				digit /= 10;
-			}
-			println("memo: [%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld]", memo[0], memo[1], memo[2], memo[3], memo[4], memo[5], memo[6], memo[7],
-			        memo[8], memo[9], memo[10], memo[11], memo[12]);
+	StringArray grid = array_from_lines(slice_from_cstr(input));
+	// wait can i just brute force it again? lol?
+	// tbf it is n^4 now lmao
+	int height = grid.length;
+	int width = grid.data[0].length;
+	int ans = 0;
+	for (int x = 0; x < height; x++)
+		for (int y = 0; y < width; y++) {
+			if (grid.data[x].data[y] != '#') continue;
+			for (int i = 0; i < height - x; i++)
+				for (int j = 1; j < width - y; j++) {
+					if (square_question_mark(grid, x, y, i, j, width, height)) ans++;
+				}
 		}
-		sum += memo[12];
-		memset(memo, 0, sizeof(memo));
-	}
 
-	answer("%ld", sum);
+	answer("%d", ans);
 }
