@@ -24,7 +24,7 @@ day6: day6.c common.c
 	$(CC) $(CFLAGS) day6.c -o day6
 
 day7: day7.c common.c
-	$(CC) $(CFLAGS) day7.c -o day7
+	$(CC) $(CFLAGS) -lz3 day7.c -o day7
 
 day8: day8.c common.c
 	$(CC) $(CFLAGS) day8.c -o day8
@@ -33,7 +33,7 @@ day9: day9.c common.c
 	$(CC) $(CFLAGS) day9.c -o day9
 
 day10: day10.c common.c
-	$(CC) $(CFLAGS) -lz3 day10.c -o day10
+	$(CC) $(CFLAGS) day10.c -o day10
 
 day11: day11.c common.c
 	$(CC) $(CFLAGS) day11.c -o day11
