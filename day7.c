@@ -1,3 +1,4 @@
+// -lz3
 #include "common.c"
 #include <z3.h>
 #include <z3_api.h>
