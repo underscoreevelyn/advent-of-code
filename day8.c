@@ -1,178 +1,57 @@
+// -lm
 #include "common.c"
+#include <math.h>
 
-typedef struct Junction {
-	long x, y, z;
-} Junction;
-
-typedef struct JunctionArray {
-	Junction* data;
-	int capacity, length;
-} JunctionArray;
-
-typedef struct JunctionConnection {
-	int a, b;
-	long distance;
-} JunctionConnection;
-
-// i was using something different but it used like, a gigabyte of memory
-// using an array makes it way better, tho it still uses a pretty significant amount
-// i'm surprised it's so fast, i would have expected it to spend a lot of time
-// in circuit_contains
-typedef IntArray Circuit;
-
-int sort(const void* a, const void* b) {
-	if (((JunctionConnection*)a)->distance < ((JunctionConnection*)b)->distance) return -1;
-	if (((JunctionConnection*)a)->distance > ((JunctionConnection*)b)->distance) return 1;
-	return 0;
-}
-
-bool circuit_contains(Circuit* c, int j1, int j2) {
-	for (int i = 0; i < c->length; i++)
-		if (c->data[i] == j1 || c->data[i] == j2) return true;
-	return false;
-}
-
-void circuit_fuze(Circuit* c1, Circuit* c2) {
-	for (int i = 0; i < c2->length; i++) {
-		if (circuit_contains(c1, c2->data[i], -1)) continue;
-		VEC_PUSH((*c1), c2->data[i]);
-	}
-}
+typedef struct CharArray {
+	char* data;
+	int length, capacity;
+} CharArray;
 
 void part1(char* input) {
-	StringSlice slice = slice_from_cstr(input);
-	JunctionArray junctions = {0};
-	FOR_LINES(line, slice) {
-		long x = strtol(line.data, &line.data, 10);
-		long y = strtol(line.data + 1, &line.data, 10);
-		long z = strtol(line.data + 1, &line.data, 10);
+	StringArray lines = array_from_lines(slice_from_cstr(input));
 
-		Junction j = {x, y, z};
-		VEC_PUSH(junctions, j);
-	}
-	println("%d", junctions.length);
+	for (int i = 1; i <= 6; i++) split_by_delimiter(lines.data + i / 2, ' ');
 
-	int connections_length = (junctions.length - 1) * junctions.length / 2;
-	JunctionConnection* connections = calloc(connections_length, sizeof(*connections));
+	int start = strtoll(lines.data[1].data, NULL, 10);
+	int length = strtoll(lines.data[2].data, NULL, 10);
 
-	int connections_i = 0;
-	for (int i = 0; i < junctions.length; i++)
-		for (int j = i + 1; j < junctions.length; j++) {
-			Junction ja = junctions.data[i];
-			Junction jb = junctions.data[j];
-			long distance = (ja.x - jb.x) * (ja.x - jb.x) + (ja.y - jb.y) * (ja.y - jb.y) + (ja.z - jb.z) * (ja.z - jb.z);
-			assert(connections_i < connections_length);
-			connections[connections_i++] = (JunctionConnection){.a = i, .b = j, .distance = distance};
-		}
+	CharArray str = {0};
+	for (int i = 0; i < lines.data[0].length; i++) VEC_PUSH(str, lines.data[0].data[i]);
 
-	qsort(connections, connections_length, sizeof(*connections), sort);
-
-	println("connections = [");
-	for (int i = 0; i < 10; i++) {
-		println("\t{ %d, %d, %ld }", connections[i].a, connections[i].b, connections[i].distance);
-	}
-	println("\t...\n]");
-
-	int circuits_length = junctions.length;
-	Circuit* circuits = calloc(circuits_length, sizeof(*circuits));
-	for (int i = 0; i < junctions.length; i++) {
-		Circuit c = {0};
-		VEC_PUSH(c, i);
-		circuits[i] = c;
+	// ZERO chance this naive shit works for part 2
+	for (int n = 0; str.length <= start + length + 1; n++) {
+		for (int i = n * 2; i >= n; i--) VEC_PUSH(str, str.data[i]);
 	}
 
-	for (int i = 0; i < 1000; i++) {
-		JunctionConnection c = connections[i];
-		int primary_connection = -1;
-		for (int i = 0; i < circuits_length; i++) {
-			if (circuit_contains(&circuits[i], c.a, c.b)) {
-				if (primary_connection == -1) primary_connection = i;
-				else {
-					circuit_fuze(&circuits[primary_connection], &circuits[i]);
-					circuits[i] = circuits[--circuits_length];
-				}
-			}
-		}
-	}
+	answer("%.*s", length, str.data + start - 1);
+}
 
-	int a = -1, b = -1, c = -1;
-	for (int i = 0; i < circuits_length; i++) {
-		int length = circuits[i].length;
-		if (length >= a) {
-			c = b;
-			b = a;
-			a = length;
-		} else if (length >= b) {
-			c = b;
-			b = length;
-		} else if (length >= c) {
-			c = length;
-		}
-	}
+// i'm pretty sure the runtime of this function is O(i^1/2)
+// which is kinda funny, i can't even think of another function like that
+char character_at(StringSlice initial_state, long long i) {
+	if (i < initial_state.length) return initial_state.data[i];
+	double x = i - initial_state.length;
 
-	answer("%d", a * b * c);
+	double batch = floor(sqrt(2 * x + 0.25) - 0.5);
+	double index = x - (batch * batch + batch) / 2;
+
+	return character_at(initial_state, batch * 2 - index);
 }
 
 void part2(char* input) {
-	StringSlice slice = slice_from_cstr(input);
-	JunctionArray junctions = {0};
-	FOR_LINES(line, slice) {
-		long x = strtol(line.data, &line.data, 10);
-		long y = strtol(line.data + 1, &line.data, 10);
-		long z = strtol(line.data + 1, &line.data, 10);
+	StringArray lines = array_from_lines(slice_from_cstr(input));
 
-		Junction j = {x, y, z};
-		VEC_PUSH(junctions, j);
-	}
-	println("%d", junctions.length);
+	for (int i = 1; i <= 6; i++) split_by_delimiter(lines.data + i / 2, ' ');
 
-	int connections_length = (junctions.length - 1) * junctions.length / 2;
-	JunctionConnection* connections = calloc(connections_length, sizeof(*connections));
+	StringSlice seed = lines.data[0];
+	long long start = strtoll(lines.data[1].data, NULL, 10);
+	long long length = strtoll(lines.data[2].data, NULL, 10);
 
-	int connections_i = 0;
-	for (int i = 0; i < junctions.length; i++)
-		for (int j = i + 1; j < junctions.length; j++) {
-			Junction ja = junctions.data[i];
-			Junction jb = junctions.data[j];
-			long distance = (ja.x - jb.x) * (ja.x - jb.x) + (ja.y - jb.y) * (ja.y - jb.y) + (ja.z - jb.z) * (ja.z - jb.z);
-			assert(connections_i < connections_length);
-			connections[connections_i++] = (JunctionConnection){.a = i, .b = j, .distance = distance};
-		}
+	CharArray ans = {0};
 
-	qsort(connections, connections_length, sizeof(*connections), sort);
-
-	println("connections = [");
-	for (int i = 0; i < 10; i++) {
-		println("\t{ %d, %d, %ld }", connections[i].a, connections[i].b, connections[i].distance);
-	}
-	println("\t...\n]");
-
-	int circuits_length = junctions.length;
-	Circuit* circuits = calloc(circuits_length, sizeof(*circuits));
-	for (int i = 0; i < junctions.length; i++) {
-		Circuit c = {0};
-		VEC_PUSH(c, i);
-		circuits[i] = c;
+	for (int i = 0; i < length; i++) {
+		VEC_PUSH(ans, character_at(seed, start + i - 1 + 100000000000000));
 	}
 
-	int ans = 0;
-	for (int i = 0; i < connections_length; i++) {
-		JunctionConnection c = connections[i];
-		int primary_connection = -1;
-		for (int i = 0; i < circuits_length; i++) {
-			if (circuit_contains(&circuits[i], c.a, c.b)) {
-				if (primary_connection == -1) primary_connection = i;
-				else {
-					circuit_fuze(&circuits[primary_connection], &circuits[i]);
-					circuits[i--] = circuits[--circuits_length];
-				}
-			}
-		}
-		if (circuits_length == 1) {
-			ans = junctions.data[c.a].x * junctions.data[c.b].x;
-			break;
-		}
-	}
-
-	answer("%d", ans);
+	answer("%.*s", ans.length, ans.data);
 }
