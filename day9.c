@@ -1,88 +1,267 @@
+// -Wno-switch
 #include "common.c"
+
+typedef enum Connections {
+	NONE = 0,
+	LEFT = 1,
+	TOP = 2,
+	RIGHT = 4,
+	BOTTOM = 8,
+} Connections;
 
 typedef struct Coord {
 	int x, y;
 } Coord;
 
-long absl(long input) {
-	return input < 0 ? -input : input;
+Connections grid[150][150];
+int height = 0;
+int width = 0;
+
+Connections index_grid(int x, int y) {
+	if (x >= 0 && x < 150 && y >= 0 && y < 150) return grid[y][x];
+	return NONE;
 }
 
-// uh oh
-void part1(char* input) {
-	StringArray grid = array_from_lines(slice_from_cstr(input));
-	Coord* coords = calloc(grid.length, sizeof(*coords));
-	for (int i = 0; i < grid.length; i++) {
-		char* line = grid.data[i].data;
-		int x = strtol(line, &line, 10);
-		int y = strtol(line + 1, NULL, 10);
-		coords[i] = (Coord){x, y};
-	}
-
-	println("coords = [");
-	for (int i = 0; i < grid.length; i++) println("\t[%d, %d]", coords[i].x, coords[i].y);
-	println("]");
-
-	long max_area = 0;
-	// doing it the stupid way, i'll figure something out for part 2
-	for (int i = 0; i < grid.length; i++)
-		for (int j = i + 1; j < grid.length; j++) {
-			Coord a = coords[i];
-			Coord b = coords[j];
-			long area = (absl((long)a.x - (long)b.x) + 1) * (absl((long)a.y - (long)b.y) + 1);
-			max_area = MAX(max_area, area);
-		}
-
-	answer("%ld", max_area);
-}
-
-// ok so after like a million years of being confused i finally figured out that the goal is to figure out if the RECTANGLE intersects the line, not the
-// rectangle's edges. turns out those two things are different. thumbs up emoji
-// i'm not entirely convinced this is correct but it does work so that's probably a good sign
-bool is_valid(Coord a, Coord b, Coord* coords, int coords_length) {
-	int min_x = MIN(a.x, b.x), min_y = MIN(a.y, b.y);
-	int max_x = MAX(a.x, b.x), max_y = MAX(a.y, b.y);
-
-	for (int i = 0; i < coords_length; i++) {
-		Coord c = coords[i];
-		Coord d = coords[(i + 1) % coords_length];
-		int line_min_x = MIN(c.x, d.x), line_min_y = MIN(c.y, d.y);
-		int line_max_x = MAX(c.x, d.x), line_max_y = MAX(c.y, d.y);
-
-		if (min_x < line_max_x && max_x > line_min_x && min_y < line_max_y && max_y > line_min_y) return false;
-	}
-
+bool set_grid(int x, int y, Connections c) {
+	if (x < 0 || y < 0 || x >= 150 || y >= 150) return false;
+	grid[y][x] = c;
 	return true;
 }
 
-void part2(char* input) {
-	// so unfortunately the points do not form a convex shape :/
-	// means you can't just check the corners for being inside
-	// i think instead you can check to make sure the lines don't cross?
-	StringArray grid = array_from_lines(slice_from_cstr(input));
-	Coord* coords = calloc(grid.length, sizeof(*coords));
-	for (int i = 0; i < grid.length; i++) {
-		char* line = grid.data[i].data;
-		int x = strtol(line, &line, 10);
-		int y = strtol(line + 1, NULL, 10);
-		coords[i] = (Coord){x, y};
+Connections flip(Connections c) {
+	Connections r = NONE;
+	for (int i = 0; i < 4; i++) {
+		if (c & (1 << i)) r |= (1 << ((i + 2) % 4));
+	}
+	return r;
+}
+
+Connections negate(Connections c) {
+	Connections r = NONE;
+	for (int i = 1; i <= 8; i <<= 1)
+		if ((c & i) == 0) r |= i;
+	return r;
+}
+
+Coord direction_in(Connections c) {
+	Coord r = {0};
+	if (c & LEFT) r.x -= 1;
+	if (c & RIGHT) r.x += 1;
+	if (c & TOP) r.y -= 1;
+	if (c & BOTTOM) r.y += 1;
+	return r;
+}
+
+Connections connection_in(int x, int y) {
+	if (x * x + y * y != 1) return NONE;
+	return 1 << (1 + x + y * (y + 1));
+}
+
+Connections parse_con(char i) {
+	switch (i) {
+	case 'F':
+		return RIGHT | BOTTOM;
+	case '7':
+		return LEFT | BOTTOM;
+	case 'J':
+		return LEFT | TOP;
+	case 'L':
+		return RIGHT | TOP;
+	case '|':
+		return TOP | BOTTOM;
+	case '-':
+		return LEFT | RIGHT;
+	case '.':
+		return LEFT | RIGHT | TOP | BOTTOM;
+	case '#':
+		return NONE;
+	default:
+		eprintln("unexpected item in bagging area %c", i);
+	}
+	return NONE;
+}
+
+char print_connection(Connections c) {
+	switch (c) {
+	case LEFT | TOP:
+		return 'J';
+	case LEFT | RIGHT:
+		return '-';
+	case LEFT | BOTTOM:
+		return '7';
+	case RIGHT | TOP:
+		return 'L';
+	case RIGHT | BOTTOM:
+		return 'F';
+	case TOP | BOTTOM:
+		return '|';
+	case TOP:
+	case BOTTOM:
+	case LEFT:
+	case RIGHT:
+		return '?';
+	case NONE:
+		return '#';
+	default:
+		return '.';
+	}
+}
+
+void parse_input(char* input) {
+	for (int i = 0; input[i + 1] != '\0'; i++) {
+		if (input[i] == '\n') {
+			height++;
+			width = 0;
+		} else set_grid(width++, height, parse_con(input[i]));
+	}
+	height++;
+}
+
+int count_connections(Connections c) {
+	int r = 0;
+	for (int i = 1; i <= 8; i <<= 1)
+		if (c & i) r++;
+	return r;
+}
+
+int position_factor(int x, int y) {
+	return 1 + y + x * 1000;
+}
+
+int print_cost(Connections c) {
+	switch (c) {
+	case TOP | BOTTOM:
+		return 2;
+	case RIGHT | LEFT:
+		return 3;
+	case RIGHT | BOTTOM:
+		return 5;
+	case LEFT | BOTTOM:
+		return 7;
+	case TOP | RIGHT:
+		return 11;
+	case TOP | LEFT:
+		return 13;
+	default:
+		return 0;
+	}
+}
+
+long calc_print_cost(void) {
+	long r = 0;
+	for (int i = 0; i < width; i++)
+		for (int j = 0; j < height; j++) {
+			r += print_cost(index_grid(i, j)) * position_factor(i, j);
+		}
+	return r;
+}
+
+Coord follow_trace(Coord at, Connections direction) {
+	Connections current = index_grid(at.x, at.y);
+
+	while (count_connections(current) == 2) {
+		for (Connections dir = 1; dir <= 8; dir <<= 1) {
+			if (dir == direction) continue;
+			if (current & dir) {
+				Coord d = direction_in(dir);
+				at = (Coord){at.x + d.x, at.y + d.y};
+				current = index_grid(at.x, at.y);
+				direction = flip(dir);
+				break;
+			}
+		}
 	}
 
-	println("coords = [");
-	for (int i = 0; i < grid.length; i++) println("\t[%d, %d]", coords[i].x, coords[i].y);
-	println("]");
+	return at;
+}
 
-	long max_area = 0;
-	// first human ever to write an O(n^3) loop
-	for (int i = 0; i < grid.length; i++)
-		for (int j = i + 1; j < grid.length; j++) {
-			Coord a = coords[i];
-			Coord c = coords[j];
-			if (!is_valid(a, c, coords, grid.length)) continue;
-			long area = (absl((long)a.x - (long)c.x) + 1) * (absl((long)a.y - (long)c.y) + 1);
-			println("a = [%d, %d], c = [%d, %d], area = %ld", a.x, a.y, c.x, c.y, area);
-			max_area = MAX(max_area, area);
-		}
+void fill_in_grid(bool two) {
+	bool did_something = true;
+	while (did_something) {
+		did_something = false;
+		for (int i = 0; i < width; i++)
+			for (int j = 0; j < height; j++) {
+				Connections current = index_grid(i, j);
+				if (count_connections(current) <= 2) continue;
+				Connections next = current;
+				Connections forced = NONE;
+				for (Connections dir = 1; dir <= 8; dir <<= 1) {
+					if (current & dir) {
+						Coord d = direction_in(dir);
+						Connections neighbor = index_grid(i + d.x, j + d.y);
+						if ((neighbor & flip(dir)) == 0) {
+							next &= ~dir;
+						} else if (count_connections(neighbor) <= 2) {
+							forced |= dir;
+						}
+					}
+				}
 
-	answer("%ld", max_area);
+				if (count_connections(forced) >= 2) {
+					next = forced;
+				} else if (two && count_connections(next) > 2 && count_connections(forced) == 1) {
+					// so for some reason you only need to check if the trace ends up next to the original point. this problem is A LOT easier once you realize
+					// that. i'm not really sure if this is a property of the problem or if the input data is just nice. i tried creating an input this would
+					// fail on and couldn't, but also i'm not very smart so i dunno
+					Coord d = direction_in(forced);
+					Coord other_side = follow_trace((Coord){i + d.x, j + d.y}, flip(forced));
+					Connections dif = connection_in(other_side.x - i, other_side.y - j);
+					if (dif != NONE) {
+						next &= ~dif;
+					}
+				}
+
+				if (next != current) {
+					set_grid(i, j, next);
+					println("\nset(%d,%d,%d)", i, j, next);
+					for (int i = 0; i < height; i++) {
+						for (int j = 0; j < width; j++) print("%c", print_connection(index_grid(j, i)));
+						println("");
+					}
+					did_something = true;
+				}
+			}
+	}
+}
+
+void part1(char* input) {
+	parse_input(input);
+	println("%d x %d", height, width);
+
+	println("grid:");
+	for (int i = 0; i < height; i++) {
+		for (int j = 0; j < width; j++) print("%c", print_connection(index_grid(j, i)));
+		println("");
+	}
+
+	fill_in_grid(false);
+
+	println("");
+	for (int i = 0; i < height; i++) {
+		for (int j = 0; j < width; j++) print("%c", print_connection(index_grid(j, i)));
+		println("");
+	}
+
+	answer("%ld", calc_print_cost());
+}
+
+void part2(char* input) {
+	parse_input(input);
+	println("%d x %d", height, width);
+
+	println("grid:");
+	for (int i = 0; i < height; i++) {
+		for (int j = 0; j < width; j++) print("%c", print_connection(index_grid(j, i)));
+		println("");
+	}
+
+	fill_in_grid(true);
+
+	println("");
+	for (int i = 0; i < height; i++) {
+		for (int j = 0; j < width; j++) print("%c", print_connection(index_grid(j, i)));
+		println("");
+	}
+
+	answer("%ld", calc_print_cost());
 }
