@@ -1,162 +1,221 @@
 #include "common.c"
-#include <stdint.h>
-#include <z3.h>
+#include "astar.c"
 
-typedef uint16_t MachineState;
+typedef struct Coord {
+	int x, y;
+} Coord;
 
-typedef struct MachineTransitionArray {
-	MachineState* data;
+typedef struct CoordArray {
+	Coord* data;
 	int length, capacity;
-} MachineTransitionArray;
+} CoordArray;
 
-typedef struct Machine {
-	MachineState target_state;
-	MachineTransitionArray transitions;
-	int joltage_requirement[10];
-} Machine;
+typedef struct GridRow {
+	int* data;
+	int length, capacity;
+} GridRow;
+typedef struct Grid {
+	GridRow* data;
+	int length, capacity;
+} Grid;
 
-MachineState parse_final_state(StringSlice s) {
-	println("parse_final_state(\"%.*s\");", s.length, s.data);
-	assert(s.length > 2);
-	assert(s.data[0] == '[');
-	assert(s.data[s.length - 1] == ']');
-	s.length -= 2;
-	s.data++;
-	MachineState target_state = 0;
-	for (int i = 0; i < s.length; i++) {
-		if (s.data[i] == '#') target_state = target_state | (1 << i);
-	}
-	return target_state;
-}
-
-MachineState parse_transition_state(StringSlice s) {
-	println("parse_transition_state(\"%.*s\");", s.length, s.data);
-	assert(s.length > 2);
-	assert(s.data[0] == '(');
-	assert(s.data[s.length - 1] == ')');
-
-	char* cursor = s.data + 1;
-	MachineState transition_state = 0;
-	// bad
-	while (cursor[-1] != ')') {
-		// these are always a single digit!
-		transition_state = transition_state | (1 << (*cursor - '0'));
-		cursor += 2;
-	}
-
-	return transition_state;
-}
-
-Machine parse_machine(StringSlice line) {
-	StringSlice target_state_s = split_by_delimiter(&line, ' ');
-	MachineState target_state = parse_final_state(target_state_s);
-	Machine m = {target_state, {0}, {0}};
-
-	StringSlice s;
-	for (s = split_by_delimiter(&line, ' '); s.length > 0; s = split_by_delimiter(&line, ' ')) {
-		if (s.length <= 2) continue; // ???
-		if (s.data[0] == '(') {
-			MachineState state = parse_transition_state(s);
-			VEC_PUSH((m.transitions), state);
-		} else if (s.data[0] == '{') {
-			char* cursor = s.data;
-			int i = 0;
-			while (*cursor != '}') {
-				m.joltage_requirement[i++] = strtol(cursor + 1, &cursor, 10);
+Grid parse_grid(StringSlice board, CoordArray* robots, CoordArray* shelters) {
+	Grid g = {0};
+	FOR_LINES(line, board) {
+		GridRow row = {0};
+		for (int i = 0; i < line.length; i++) {
+			switch (line.data[i]) {
+			case '#':
+				VEC_PUSH(row, -1);
+				break;
+			case '@':
+			case 'S':
+				(void)0;
+				CoordArray* target = (line.data[i] == '@') ? robots : shelters;
+				Coord c = {g.length, i};
+				VEC_PUSH((*target), c);
+			case '.':
+				VEC_PUSH(row, 0);
+				break;
 			}
-			break;
-		} else {
-			assert("Unexpected input????" && false);
 		}
+		VEC_PUSH(g, row);
 	}
 
-	return m;
+	return g;
 }
 
-int count_presses(int buttons) {
-	return __builtin_popcount(buttons);
+Coord cardinals[4] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+
+// i feel like i should just do some kind of a* right now to preempt part2
+// god fucking dammit i was right
+int length_between(Grid grid, Coord start, Coord end) {
+	int path_length = 1;
+	CoordArray to_check = {0};
+	CoordArray next = {0};
+	VEC_PUSH(to_check, start);
+
+	while (to_check.length > 0) {
+		for (int i = 0; i < to_check.length; i++) {
+			Coord checking = to_check.data[i];
+			if (checking.x == end.x && checking.y == end.y) return path_length - 1;
+
+			grid.data[checking.x].data[checking.y] = path_length;
+
+			for (int j = 0; j < 4; j++) {
+				Coord d = cardinals[j];
+				Coord possible_next = {checking.x + d.x, checking.y + d.y};
+				if (grid.data[possible_next.x].data[possible_next.y] == 0) VEC_PUSH(next, possible_next);
+			}
+		}
+
+		CoordArray tmp = to_check;
+		to_check = next;
+		next = tmp;
+		next.length = 0;
+		path_length++;
+	}
+
+	eprintln("Couldn't find a path???");
+	return -1;
+}
+
+long solve_board(StringSlice board) {
+	CoordArray robots = {0};
+	CoordArray shelters = {0};
+	Grid grid = parse_grid(board, &robots, &shelters);
+	assert(robots.length == shelters.length);
+	long r = 0;
+
+	for (int i = 0; i < robots.length; i++) {
+		int l = length_between(grid, robots.data[i], shelters.data[i]);
+		println("length: %d", l);
+		r += l;
+	}
+
+	return r;
+}
+
+typedef struct AState {
+	int robot_length;
+	Coord robots[];
+} AState;
+
+AStarEdge* next_state(AStarState state, void* user_data) {
+	static AStarEdge next_states[5] = {{.cost = 1}, {.cost = 1}, {.cost = 1}, {.cost = 1}, {.cost = -2}};
+	Grid* grid = user_data;
+	AState* curstate = state.data;
+	size_t state_size = state.size;
+
+	for (int i = 0; i < 4; i++) {
+		Coord d = cardinals[i];
+		AState* next = malloc(state_size);
+		next->robot_length = curstate->robot_length;
+		for (int j = 0; j < curstate->robot_length; j++) {
+			Coord current = curstate->robots[j];
+			Coord next_coord = {current.x + d.x, current.y + d.y};
+			if (grid->data[next_coord.x].data[next_coord.y] != -1) {
+				next->robots[j] = next_coord;
+			} else next->robots[j] = current;
+		}
+
+		next_states[i].state = (AStarState){next, state_size};
+	}
+
+	return next_states;
+}
+
+int abs(int x) {
+	return (x < 0) ? -x : x;
+}
+
+int heuristic(AStarState state, void* user_data) {
+	Grid* grid = user_data;
+	AState* curstate = state.data;
+
+	int r = 0;
+	for (int i = 0; i < curstate->robot_length; i++) {
+		Coord c = curstate->robots[i];
+		r = MAX(r, grid->data[c.x].data[c.y]);
+	}
+
+	return r;
+}
+
+void free_state(AStarState state, void* _user_data) {
+	free(state.data);
+}
+
+void calc_distances(Grid grid, Coord start) {
+	CoordArray next = {0};
+	CoordArray cur = {0};
+	int distance = 0;
+	VEC_PUSH(cur, start);
+
+	while (cur.length > 0) {
+		for (int i = 0; i < cur.length; i++) {
+			Coord now = cur.data[i];
+			grid.data[now.x].data[now.y] = distance;
+			for (int j = 0; j < 4; j++) {
+				Coord d = cardinals[j];
+				Coord n = {now.x + d.x, now.y + d.y};
+				if (grid.data[n.x].data[n.y] == 0) {
+					VEC_PUSH(next, n);
+				}
+			}
+		}
+		CoordArray tmp = next;
+		next = cur;
+		cur = tmp;
+		next.length = 0;
+		distance++;
+	}
+
+	grid.data[start.x].data[start.y] = 0;
+}
+
+long solve_board2(StringSlice board) {
+	CoordArray robots = {0};
+	CoordArray shelters = {0};
+
+	Grid grid = parse_grid(board, &robots, &shelters);
+	for (int i = 0; i < shelters.length; i++) calc_distances(grid, shelters.data[i]);
+	assert(robots.length == shelters.length);
+
+	size_t state_size = sizeof(AState) + sizeof(Coord) * robots.length;
+	println("state_size: %ld", state_size);
+	AState* start_state = malloc(state_size);
+	AState* end_state = malloc(state_size);
+	start_state->robot_length = end_state->robot_length = robots.length;
+	memcpy(start_state->robots, robots.data, sizeof(start_state->robots[1]) * start_state->robot_length);
+	memcpy(end_state->robots, shelters.data, sizeof(end_state->robots[1]) * end_state->robot_length);
+
+	AStarState start = {.data = start_state, .size = state_size};
+	AStarState end = {.data = end_state, .size = state_size};
+
+	println("h: %d", heuristic(start, &grid));
+
+	return astar(start, &end, 1, next_state, &grid, heuristic, &grid, free_state, NULL);
 }
 
 void part1(char* input) {
-	StringSlice slice = slice_from_cstr(input);
+	StringArray fields = array_from_double_lines(slice_from_cstr(input));
 
-	int presses = 0;
-	FOR_LINES(line, slice) {
-		Machine m = parse_machine(line);
-		int possibilities = 1 << m.transitions.length;
-		int min_presses = INT32_MAX;
-		for (int i = 0; i < possibilities; i++) {
-			MachineState state = 0;
-			for (int j = 0; j < m.transitions.length; j++)
-				if (i & (1 << j)) state = state ^ m.transitions.data[j];
-			if (state == m.target_state) min_presses = MIN(min_presses, count_presses(i));
-		}
-		presses += min_presses;
-	}
+	long ans = 1;
+	for (int i = 0; i < fields.length; i++) ans *= solve_board(fields.data[i]);
 
-	answer("%d", presses);
+	answer("%ld", ans);
 }
 
-typedef struct AstArray {
-	Z3_ast* data;
-	int length, capacity;
-} AstArray;
-
-// so i attempted to do this one using dp/backtracking and it did NOT work, it was way too fucking slow
-// i then tried (briefly) to write the solver myself, realized it was fucking hard, gave up and used z3
-// at least i kinda understand how to write z3 now, at least, but the extra -lz3 in my makefile is very sad
 void part2(char* input) {
-	StringSlice slice = slice_from_cstr(input);
+	StringArray fields = array_from_double_lines(slice_from_cstr(input));
 
-	int presses = 0;
-	FOR_LINES(line, slice) {
-		Machine m = parse_machine(line);
-		Z3_config config = Z3_mk_config();
-		Z3_context context = Z3_mk_context(config);
-		Z3_optimize optimize = Z3_mk_optimize(context);
-		Z3_sort int_sort = Z3_mk_int_sort(context);
-
-		AstArray variables = {0};
-		for (int i = 0; i < m.transitions.length; i++) {
-			Z3_symbol symbol = Z3_mk_int_symbol(context, i);
-			Z3_ast variable = Z3_mk_const(context, symbol, int_sort);
-			VEC_PUSH(variables, variable);
-		}
-
-		for (int i = 0; i < 12; i++) {
-			AstArray to_add = {0};
-			for (int j = 0; j < m.transitions.length; j++) {
-				if (m.transitions.data[j] & (1 << i)) VEC_PUSH(to_add, variables.data[j]);
-			}
-			if (to_add.length == 0) continue;
-			Z3_ast add = Z3_mk_add(context, to_add.length, to_add.data);
-			Z3_ast constraint = Z3_mk_eq(context, add, Z3_mk_int(context, m.joltage_requirement[i], int_sort));
-			Z3_optimize_assert(context, optimize, constraint);
-		}
-
-		Z3_ast total = Z3_mk_add(context, variables.length, variables.data);
-		Z3_optimize_minimize(context, optimize, total);
-		for (int i = 0; i < variables.length; i++) {
-			Z3_ast gt = Z3_mk_ge(context, variables.data[i], Z3_mk_int(context, 0, int_sort));
-			Z3_optimize_assert(context, optimize, gt);
-		}
-
-		int result = Z3_optimize_check(context, optimize, 0, NULL);
-		if (result == Z3_L_TRUE) {
-			Z3_ast output;
-			bool success = Z3_model_eval(context, Z3_optimize_get_model(context, optimize), total, true, &output);
-			if (success) {
-				// surely this is not the only way to get this information out of the Z3_ast...
-				const char* uhhhh = Z3_ast_to_string(context, output);
-				println("to_string: %s", uhhhh);
-				presses += strtol(uhhhh, NULL, 10);
-			} else {
-				eprintln("oops?");
-			}
-		}
-
-		Z3_del_context(context);
+	long ans = 1;
+	for (int i = 0; i < fields.length; i++) {
+		long a = solve_board2(fields.data[i]);
+		println("length: %ld", a);
+		ans *= a;
 	}
 
-	answer("%d", presses);
+	answer("%ld", ans);
 }
