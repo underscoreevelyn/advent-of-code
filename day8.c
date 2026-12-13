@@ -10,7 +10,7 @@ typedef struct CharArray {
 void part1(char* input) {
 	StringArray lines = array_from_lines(slice_from_cstr(input));
 
-	for (int i = 1; i <= 6; i++) split_by_delimiter(lines.data + i / 2, ' ');
+	for (int i = 1; i < 6; i++) split_by_delimiter(lines.data + i / 2, ' ');
 
 	int start = strtoll(lines.data[1].data, NULL, 10);
 	int length = strtoll(lines.data[2].data, NULL, 10);
@@ -41,7 +41,7 @@ char character_at(StringSlice initial_state, long long i) {
 void part2(char* input) {
 	StringArray lines = array_from_lines(slice_from_cstr(input));
 
-	for (int i = 1; i <= 6; i++) split_by_delimiter(lines.data + i / 2, ' ');
+	for (int i = 1; i < 6; i++) split_by_delimiter(lines.data + i / 2, ' ');
 
 	StringSlice seed = lines.data[0];
 	long long start = strtoll(lines.data[1].data, NULL, 10);

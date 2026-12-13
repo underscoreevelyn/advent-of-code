@@ -12,7 +12,7 @@ typedef struct {
 
 typedef struct {
 	AStarState state;
-	int cost;
+	long cost;
 } AStarEdge;
 
 typedef struct StateHashSet {
@@ -82,9 +82,9 @@ void state_set_free(StateHashSet set, void (*free_item)(AStarState state, void* 
 }
 
 typedef struct AStarVisitor {
-	int cost;
+	long cost;
 	AStarState state;
-	int heuristic;
+	long heuristic;
 } AStarVisitor;
 
 typedef struct AStarHeap {
@@ -94,8 +94,8 @@ typedef struct AStarHeap {
 } AStarHeap;
 
 bool astar_heap_less(AStarVisitor a, AStarVisitor b) {
-	int ax = a.cost + a.heuristic;
-	int bx = b.cost + b.heuristic;
+	long ax = a.cost + a.heuristic;
+	long bx = b.cost + b.heuristic;
 	if (ax == bx) return a.heuristic < b.heuristic;
 	return ax < bx;
 }
@@ -153,9 +153,9 @@ void astar_heap_free(AStarHeap heap, void (*free_state)(AStarState state, void* 
 	free(heap.items);
 }
 
-int astar(AStarState start, AStarState* end, size_t end_size, AStarEdge* (*next_state)(AStarState state, void* user_data), void* next_state_user_data,
-          int (*heuristic)(AStarState state, void* user_data), void* heuristic_user_data, void (*free_state)(AStarState, void* user_data),
-          void* free_user_data) {
+long astar(AStarState start, AStarState* end, size_t end_size, AStarEdge* (*next_state)(AStarState state, void* user_data), void* next_state_user_data,
+           long (*heuristic)(AStarState state, void* user_data), void* heuristic_user_data, void (*free_state)(AStarState, void* user_data),
+           void* free_user_data) {
 	AStarHeap next_states = {0};
 	StateHashSet seen_states = {0};
 

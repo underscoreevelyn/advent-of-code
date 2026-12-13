@@ -1,5 +1,5 @@
-#include "common.c"
 #include "astar.c"
+#include "common.c"
 
 typedef struct Coord {
 	int x, y;
@@ -129,7 +129,7 @@ int abs(int x) {
 	return (x < 0) ? -x : x;
 }
 
-int heuristic(AStarState state, void* user_data) {
+long heuristic(AStarState state, void* user_data) {
 	Grid* grid = user_data;
 	AState* curstate = state.data;
 
@@ -193,7 +193,7 @@ long solve_board2(StringSlice board) {
 	AStarState start = {.data = start_state, .size = state_size};
 	AStarState end = {.data = end_state, .size = state_size};
 
-	println("h: %d", heuristic(start, &grid));
+	println("h: %ld", heuristic(start, &grid));
 
 	return astar(start, &end, 1, next_state, &grid, heuristic, &grid, free_state, NULL);
 }
